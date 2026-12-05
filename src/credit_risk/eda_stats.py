@@ -106,10 +106,46 @@ def iv_table(feats: pd.DataFrame) -> pd.DataFrame:
     out["razao_intra_agregado"] = out["IV_intra_vintage"] / out["IV_agregado"].where(
         out["IV_agregado"] > 0
     )
-    out["leitura"] = np.where(
-        out["IV_agregado"] < 0.02, "sem poder",
-        np.where(out["razao_intra_agregado"] < 0.6, "confundida com a epoca", "estavel"),
-    )  # fmt: skip
+    out["nivel"] = [power_level(r["IV_intra_vintage"], r["IV_agregado"]) for _, r in out.iterrows()]
+    out["estabilidade"] = [stability_label(r) for _, r in out.iterrows()]
     return out[
-        ["variavel", "IV_agregado", "IV_intra_vintage", "razao_intra_agregado", *ERAS, "leitura"]
-    ].sort_values("IV_agregado", ascending=False)
+        [
+            "variavel",
+            "IV_agregado",
+            "IV_intra_vintage",
+            "razao_intra_agregado",
+            *ERAS,
+            "nivel",
+            "estabilidade",
+        ]
+    ].sort_values("IV_intra_vintage", ascending=False)
+
+
+def power_level(iv_intra: float, iv_agg: float = float("nan")) -> str:
+    """Nivel de poder de separacao. Usa o IV DENTRO da vintage (neutro em relacao a epoca); se faltar, o agregado."""
+    iv = iv_intra if iv_intra == iv_intra else iv_agg
+    if iv != iv or iv < 0.02:
+        return "sem poder"
+    return (
+        "fraco" if iv < 0.1 else "moderado" if iv < 0.3 else "forte" if iv < 0.5 else "muito forte"
+    )
+
+
+def stability_label(row) -> str:
+    """Em linguagem simples: o poder aparece em todas as epocas, so em algumas, ou e so um 'relogio' da epoca."""
+    agg, intra, ratio = row["IV_agregado"], row["IV_intra_vintage"], row["razao_intra_agregado"]
+    if not (agg >= 0.02 or intra >= 0.02):
+        return "—"
+    if agg < 0.02 <= intra:
+        return "poder escondido na média"
+    if agg >= 0.02 and ratio == ratio and ratio < 0.6:
+        return "confundida com a época"
+    eras = [row[e] for e in ERAS if row[e] == row[e]]
+    if len(eras) < 2:
+        return "poucas épocas disponíveis"
+    share = sum(v >= 0.1 for v in eras) / len(eras)
+    return (
+        "funciona em todas as épocas" if share == 1
+        else "funciona na maioria das épocas" if share >= 0.5
+        else "funciona em poucas épocas"
+    )  # fmt: skip

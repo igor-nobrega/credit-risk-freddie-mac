@@ -49,7 +49,8 @@ N_DQ_RULES = 28
 REPORTS = {
     "docs/data_quality_report.md": ("R28", "uv run poe dq-report"),
     "docs/default_definition_report.md": ("Layout v3", "uv run poe default-report"),
-    "docs/eda_report.md": ("Relatorio de EDA", "uv run poe eda-report"),
+    "docs/eda_report.md": ("<!-- layout: eda-report v7 -->", "uv run poe eda-report"),
+    "docs/dashboard_eda.html": ('lang="pt-BR"', "uv run poe eda-report"),
 }
 
 

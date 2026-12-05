@@ -24,6 +24,11 @@ assistência que inflam atrasos sem perda real, e censura à direita.
 ![Curvas de default por vintage](reports/figures/vintage_default_curves.png)
 ![Sensibilidade à definição](reports/figures/default_definitions_compare.png)
 
+## Dashboard interativo
+`uv run poe eda-report` gera, além do relatório em Markdown, o arquivo `docs/dashboard_eda.html`: um painel moderno, em linguagem simples, que funciona offline
+(basta abrir no navegador). Cada descoberta tem um cartão e, ao clicar, abre a explicação com gráfico e tabela. Há painel de acessibilidade
+(tamanho do texto, alto contraste, tema claro/escuro, menos animação) e glossário. Verificado com axe-core e com medição de contraste por pixel.
+
 ## Arquitetura
 ```
 Freddie Clarity (download) → data/raw → BRONZE (fiel, tudo texto) → SILVER (tipado, sentinela→NULL)

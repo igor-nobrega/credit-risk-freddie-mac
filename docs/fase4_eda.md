@@ -37,3 +37,14 @@ uv run poe eda-report                   # docs/eda_report.md + CSVs agregados + 
 > **Observacao** -> **Evidencia** (tabela/figura/numero) -> **Por que** (hipotese) -> **Implicacao** (feature, restricao ou decisao)
 
 Escreva 8 a 12. O relatorio inclui esse arquivo a cada execucao, entao o texto nao se perde.
+
+## Saídas e linguagem (v7)
+`uv run poe eda-report` gera **dois produtos a partir dos mesmos dados** (`src/credit_risk/eda_data.py`), então os números sempre coincidem:
+
+| Arquivo | Para quê |
+|---|---|
+| `docs/eda_report.md` | Relatório em linguagem simples, com glossário no topo, tabelas e figuras (para ler no GitHub) |
+| `docs/dashboard_eda.html` | Dashboard interativo, um único arquivo offline: cartões com cada descoberta; "Ver os dados" abre a explicação com gráfico e tabela; painel de acessibilidade (tamanho do texto, alto contraste, tema, menos animação, glossário) |
+
+Para copiar o relatório para a conversa sem quebrar acentos: `Get-Content docs\eda_report.md -Encoding UTF8 | Set-Clipboard`.
+Se uma informação faltar na base (por exemplo, sem empréstimos de entrada tardia), o cartão correspondente é omitido e o rodapé do dashboard avisa quais.

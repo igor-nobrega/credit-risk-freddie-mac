@@ -1,129 +1,178 @@
-# Relatorio de EDA
+<!-- layout: eda-report v7 -->
+# Relatório de EDA: o que os dados mostram sobre quem deixa de pagar
 
-Gerado em 2026-11-12 17:33 por `uv run poe eda-report` (somente agregados). Alvo: `target_24m` (D-002, definicao B). Populacao: `usable_24m`, vintages 1999-2023 (1.219.050 loans, 13.269 defaults, taxa media 1.09%).
+*Gerado em 05/12/2026 17:30 por `uv run poe eda-report`. Só números agregados.* **Versão interativa, com gráficos e explicações:** [`dashboard_eda.html`](dashboard_eda.html) (abra no navegador).
 
-## 1. Poder discriminatorio (IV univariado)
-IV = soma de (%bons - %maus) x WoE por faixa, **corrigido do ruido amostral** (subtrai o IV esperado de uma variavel independente do alvo, que cresce com o numero de faixas e com poucos defaults). Leitura usual do agregado: < 0,02 sem poder; 0,02-0,1 fraco; 0,1-0,3 medio; 0,3-0,5 forte; > 0,5 suspeito. **`IV_agregado` mistura todas as vintages** e pode ser inflado por variaveis que apenas identificam a EPOCA. **`IV_intra_vintage`** (media dos IV de cada vintage, ponderada pelos defaults) remove esse efeito: se `razao_intra_agregado` < 0,6, a variavel esta confundida com a epoca. As colunas por era mostram a estabilidade do poder ao longo do tempo.
+## Em 1 minuto
+- Analisamos **1.219.050 empréstimos imobiliários** dos EUA, concedidos de 1999 a 2023. **13.269** deles (1,09%) entraram em *default* (deixaram de pagar de forma grave) nos primeiros 24 meses.
+- A **nota de crédito (FICO)** é o sinal mais forte: o risco é cerca de 34 vezes maior na pior faixa que na melhor.
+- O pior ano foi **2007** (4,98%). Três anos (2006–2008) concentram 40% dos defaults.
+- **2022–2023** tiveram mais defaults do que o perfil dos clientes explica. A causa ainda é desconhecida.
+- Uma informação (método de avaliação do imóvel) funciona como **relógio**: só existe a partir de 2020. Ela fica fora do modelo.
+- Divisão para testar o modelo: **treino 1999–2014** (com a crise financeira), **validação 2015–2018** e **teste 2019–2023** (com a pandemia).
 
-| variavel | faixas | IV_agregado | IV_intra_vintage | razao_intra_agregado | 1999-2003 | 2004-2008 | 2009-2011 | 2012-2017 | 2018-2021 | 2022-2023 | leitura |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| fico_band | 7 | 1.040 | 0.951 | 0.91 | 1.348 | 0.770 | 0.937 | 0.948 | 0.519 | 0.929 | estavel |
-| rate_band | 6 | 0.529 | 0.311 | 0.59 | 0.461 | 0.501 | 0.647 | 0.362 | 0.154 | 0.043 | confundida com a epoca |
-| ltv_band | 7 | 0.254 | 0.363 | 1.43 | 0.504 | 0.355 | 0.898 | 0.422 | 0.088 | 0.065 | estavel |
-| dti_band | 7 | 0.249 | 0.266 | 1.06 | 0.129 | 0.223 | 0.835 | 0.486 | 0.116 | 0.105 | estavel |
-| number_of_borrowers | 6 | 0.196 | 0.200 | 1.02 | 0.259 | 0.231 | 0.154 | 0.190 | 0.192 | 0.159 | estavel |
-| channel | 5 | 0.189 | 0.091 | 0.48 | 0.134 | 0.109 | 0.110 | 0.028 | 0.008 | 0.000 | confundida com a epoca |
-| mi_band | 5 | 0.160 | 0.188 | 1.18 | 0.414 | 0.244 | 0.078 | 0.065 | 0.054 | 0.048 | estavel |
-| property_state | 54 | 0.073 | 0.146 | 2.00 | 0.145 | 0.135 | 0.123 | 0.086 | 0.036 | 0.017 | estavel (muitas faixas) |
-| property_valuation_method | 4 | 0.037 | 0.009 | 0.24 | 0.000 | 0.000 | 0.000 | 0.000 | 0.038 | 0.072 | confundida com a epoca |
-| property_type | 6 | 0.028 | 0.024 | 0.85 | 0.035 | 0.006 | 0.010 | 0.009 | 0.021 | 0.037 | estavel |
-| loan_purpose | 4 | 0.022 | 0.050 | 2.29 | 0.022 | 0.012 | 0.128 | 0.040 | 0.015 | 0.061 | estavel |
-| upb_band | 5 | 0.007 | 0.047 | 6.38 | 0.082 | 0.046 | 0.035 | 0.031 | 0.037 | 0.049 | sem poder |
-| harp_indicator | 2 | 0.007 | 0.095 | 14.12 | 0.000 | 0.000 | 0.585 | 0.302 | 0.015 | 0.000 | sem poder |
-| special_eligibility_program | 4 | 0.006 | 0.015 | 2.69 | 0.000 | 0.000 | 0.000 | 0.029 | 0.080 | 0.074 | sem poder |
-| occupancy_status | 3 | 0.004 | 0.017 | 4.15 | 0.014 | 0.011 | 0.006 | 0.010 | 0.004 | 0.068 | sem poder |
-| number_of_units | 5 | 0.004 | 0.005 | 1.26 | 0.002 | 0.007 | 0.000 | 0.000 | 0.000 | 0.002 | sem poder |
-| first_time_homebuyer_flag | 3 | 0.003 | 0.011 | 4.27 | 0.012 | 0.006 | 0.012 | 0.004 | 0.040 | 0.000 | sem poder |
-| io_indicator | 1 | 0.000 | 0.000 |  | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | sem poder |
-| prepayment_penalty_flag | 2 | 0.000 | 0.000 |  | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | sem poder |
+## Como ler os termos
+| Termo | O que quer dizer |
+|---|---|
+| **Default** | Deixar de pagar de forma grave: 3 meses ou mais de atraso, ou perda registrada. Não contamos atrasos protegidos por pausa de pagamento, desastre ou adiamento autorizado. |
+| **Safra (ano)** | O ano em que o empréstimo foi concedido. |
+| **FICO** | Nota de crédito de 300 a 850. Quanto maior, melhor o histórico de pagamentos. |
+| **DTI** | Quanto da renda vai para pagar dívidas. |
+| **LTV** | Quanto do valor do imóvel foi financiado. 80% = entrada de 20%. |
+| **Poder de separação (IV)** | Quanto uma informação ajuda a separar quem paga em dia de quem não paga. Abaixo de 0,02: não ajuda; 0,02–0,1: pouco; 0,1–0,3: moderado; 0,3–0,5: forte; acima de 0,5: muito forte. |
+| **IV dentro do ano** | O mesmo cálculo feito ano a ano. Evita confundir 'a informação ajuda' com 'a informação só mostra o ano'. |
+
+## 1. Quais informações ajudam a separar bons e maus pagadores?
+Cada informação recebe uma nota de poder. Mostramos duas: misturando todos os anos e **dentro de cada ano**. Quando a segunda é bem menor, parte do poder aparente era só o ano. Ambas já descontam o ruído de amostra.
+
+| Informação | Poder (todos os anos) | Poder (dentro do ano) | Nível | Em todas as épocas? |
+|---|---|---|---|---|
+| Nota de crédito (FICO) | 1,040 | 0,951 | muito forte | funciona em todas as épocas |
+| Quanto foi financiado do imóvel (LTV) | 0,254 | 0,363 | forte | funciona na maioria das épocas |
+| Taxa de juros | 0,529 | 0,311 | forte | confundida com a época |
+| Peso das dívidas na renda (DTI) | 0,249 | 0,266 | moderado | funciona em todas as épocas |
+| Número de tomadores | 0,196 | 0,200 | moderado | funciona em todas as épocas |
+| Seguro hipotecário (MI) | 0,160 | 0,188 | moderado | funciona em poucas épocas |
+| Estado do imóvel | 0,073 | 0,146 | moderado | funciona na maioria das épocas |
+| Programa de refinanciamento (HARP) | 0,007 | 0,095 | fraco | poder escondido na média |
+| Canal de venda | 0,189 | 0,091 | fraco | confundida com a época |
+| Finalidade do empréstimo | 0,022 | 0,050 | fraco | funciona em poucas épocas |
+| Valor do empréstimo | 0,007 | 0,047 | fraco | poder escondido na média |
+| Tipo de imóvel | 0,028 | 0,024 | fraco | funciona em poucas épocas |
+| Uso do imóvel | 0,004 | 0,017 | sem poder | — |
+| Programa especial | 0,006 | 0,015 | sem poder | — |
+| Primeira casa própria | 0,003 | 0,011 | sem poder | — |
+| Método de avaliação do imóvel | 0,037 | 0,009 | sem poder | confundida com a época |
+| Número de unidades | 0,004 | 0,005 | sem poder | — |
+| Multa por pagar antes | 0,000 | 0,000 | sem poder | — |
+| Só juros (IO) | 0,000 | 0,000 | sem poder | — |
 
 ![Default por faixa](../reports/figures/eda_default_by_feature.png)
 
-## 2. Perfis de risco das 4 variaveis mais fortes
-| feature | bucket | n_loans | n_defaults | share | default_rate | lift |
-|---|---|---|---|---|---|---|
-| dti_band | a <=20 | 138.884 | 613 | 11.39% | 0.44% | 0.41 |
-| dti_band | b 21-30 | 283.617 | 1.794 | 23.27% | 0.63% | 0.58 |
-| dti_band | c 31-40 | 355.712 | 3.520 | 29.18% | 0.99% | 0.91 |
-| dti_band | d 41-45 | 187.218 | 2.555 | 15.36% | 1.36% | 1.25 |
-| dti_band | e 46-50 | 116.345 | 1.871 | 9.54% | 1.61% | 1.48 |
-| dti_band | f >50 | 44.195 | 1.535 | 3.63% | 3.47% | 3.19 |
-| dti_band | z missing | 93.079 | 1.381 | 7.64% | 1.48% | 1.36 |
-| fico_band | a <620 | 22.896 | 1.654 | 1.88% | 7.22% | 6.64 |
-| fico_band | b 620-659 | 73.285 | 2.995 | 6.01% | 4.09% | 3.75 |
-| fico_band | c 660-699 | 164.117 | 3.435 | 13.46% | 2.09% | 1.92 |
-| fico_band | d 700-739 | 256.237 | 2.755 | 21.02% | 1.08% | 0.99 |
-| fico_band | e 740-779 | 359.663 | 1.661 | 29.50% | 0.46% | 0.42 |
-| fico_band | f >=780 | 340.875 | 729 | 27.96% | 0.21% | 0.20 |
-| fico_band | z missing | 1.977 | 40 | 0.16% | 2.02% | 1.86 |
-| ltv_band | a <=60 | 302.601 | 1.461 | 24.82% | 0.48% | 0.44 |
-| ltv_band | b 61-70 | 174.681 | 1.574 | 14.33% | 0.90% | 0.83 |
-| ltv_band | c 71-80 | 465.017 | 4.685 | 38.15% | 1.01% | 0.93 |
-| ltv_band | d 81-90 | 121.292 | 2.209 | 9.95% | 1.82% | 1.67 |
-| ltv_band | e 91-95 | 114.257 | 2.089 | 9.37% | 1.83% | 1.68 |
-| ltv_band | f >95 | 41.162 | 1.251 | 3.38% | 3.04% | 2.79 |
-| ltv_band | z missing | 40 | 0 | 0.00% | 0.00% | 0.00 |
-| rate_band | a <3 | 62.957 | 143 | 5.16% | 0.23% | 0.21 |
-| rate_band | b 3-3.99 | 219.119 | 706 | 17.97% | 0.32% | 0.30 |
-| rate_band | c 4-4.99 | 321.411 | 1.795 | 26.37% | 0.56% | 0.51 |
-| rate_band | d 5-5.99 | 239.846 | 2.460 | 19.67% | 1.03% | 0.94 |
-| rate_band | e 6-6.99 | 239.755 | 5.001 | 19.67% | 2.09% | 1.92 |
-| rate_band | f >=7 | 135.962 | 3.164 | 11.15% | 2.33% | 2.14 |
+## 2. Como o risco muda com as informações mais fortes
+### Nota de crédito (FICO)
+| Faixa | Empréstimos | Defaults | Taxa de default | Vezes a média |
+|---|---|---|---|---|
+| < 620 | 22.896 | 1.654 | 7,22% | 6,6x |
+| 620–659 | 73.285 | 2.995 | 4,09% | 3,8x |
+| 660–699 | 164.117 | 3.435 | 2,09% | 1,9x |
+| 700–739 | 256.237 | 2.755 | 1,08% | 1,0x |
+| 740–779 | 359.663 | 1.661 | 0,46% | 0,4x |
+| ≥ 780 | 340.875 | 729 | 0,21% | 0,2x |
+| sem informação | 1.977 | 40 | 2,02% | 1,9x |
 
-## 3. FICO x LTV por era
+### Peso das dívidas na renda (DTI)
+| Faixa | Empréstimos | Defaults | Taxa de default | Vezes a média |
+|---|---|---|---|---|
+| ≤ 20 | 138.884 | 613 | 0,44% | 0,4x |
+| 21–30 | 283.617 | 1.794 | 0,63% | 0,6x |
+| 31–40 | 355.712 | 3.520 | 0,99% | 0,9x |
+| 41–45 | 187.218 | 2.555 | 1,36% | 1,3x |
+| 46–50 | 116.345 | 1.871 | 1,61% | 1,5x |
+| > 50 | 44.195 | 1.535 | 3,47% | 3,2x |
+| sem informação | 93.079 | 1.381 | 1,48% | 1,4x |
 
-![FICO x LTV](../reports/figures/eda_fico_ltv_heatmap.png)
+### Quanto foi financiado do imóvel (LTV)
+| Faixa | Empréstimos | Defaults | Taxa de default | Vezes a média |
+|---|---|---|---|---|
+| ≤ 60 | 302.601 | 1.461 | 0,48% | 0,4x |
+| 61–70 | 174.681 | 1.574 | 0,90% | 0,8x |
+| 71–80 | 465.017 | 4.685 | 1,01% | 0,9x |
+| 81–90 | 121.292 | 2.209 | 1,82% | 1,7x |
+| 91–95 | 114.257 | 2.089 | 1,83% | 1,7x |
+| > 95 | 41.162 | 1.251 | 3,04% | 2,8x |
+| sem informação | 40 | 0 | 0,00% | 0,0x |
 
-## 4. Por que 2022-2023 destoam? Perfil (mix) versus risco dentro do perfil
-Aplica as taxas por CELULA de 2012-2017 ao perfil de 2022-2023. `taxa esperada` = o que 2022-2023 teria se so o PERFIL mudasse; o que sobra e risco dentro das mesmas celulas (macro, assistencia nao marcada, outros fatores). Celulas mais finas controlam mais variaveis.
+### Taxa de juros
+| Faixa | Empréstimos | Defaults | Taxa de default | Vezes a média |
+|---|---|---|---|---|
+| < 3 | 62.957 | 143 | 0,23% | 0,2x |
+| 3–3.99 | 219.119 | 706 | 0,32% | 0,3x |
+| 4–4.99 | 321.411 | 1.795 | 0,56% | 0,5x |
+| 5–5.99 | 239.846 | 2.460 | 1,03% | 0,9x |
+| 6–6.99 | 239.755 | 5.001 | 2,09% | 1,9x |
+| ≥ 7 | 135.962 | 3.164 | 2,33% | 2,1x |
 
-| definicao_de_celula | n_cells | base_rate | expected_rate | actual_rate | mix_effect | rate_effect | excesso_residual |
-|---|---|---|---|---|---|---|---|
-| taxa de juros apenas | 6 | 0.51% | 0.63% | 1.37% | 0.12% | 0.74% | 85.69% |
-| fico x ltv | 44 | 0.51% | 0.51% | 1.37% | 0.00% | 0.86% | 99.88% |
-| fico x ltv x dti | 236 | 0.51% | 0.48% | 1.37% | -0.03% | 0.89% | 103.53% |
-| fico x ltv x dti x taxa | 1141 | 0.51% | 0.55% | 1.37% | 0.04% | 0.82% | 95.41% |
+## 3. Nota de crédito e financiamento, época por época
 
-Controlando por FICO, LTV, DTI e taxa de juros ao mesmo tempo, **95.41% do excesso** de 2022-2023 sobre 2012-2017 (+0.86 p.p.) permanece como risco residual dentro das mesmas celulas.
+![Nota e financiamento por época](../reports/figures/eda_fico_ltv_heatmap.png)
 
-![Mix e risco por vintage](../reports/figures/eda_vintage_mix_vs_risk.png)
+## 4. Por que 2022–2023 tiveram mais defaults?
+Comparamos 2022–2023 com 2012–2017 **dando aos clientes de hoje o mesmo risco por perfil que os de antes tinham**. Se o aumento viesse só de clientes mais arriscados, a taxa esperada seria próxima da observada.
 
-## 5. `property_valuation_method`: proxy de tempo?
-Se a ausencia for ~100% ate certa vintage e cair depois, a variavel identifica a EPOCA e vaza tempo no split por vintage.
+| Perfil considerado | Referência 2012–2017 | Esperado em 2022–2023 | Observado em 2022–2023 | Parte do aumento NÃO explicada |
+|---|---|---|---|---|
+| taxa de juros apenas | 0,51% | 0,63% | 1,37% | 86% |
+| fico + ltv | 0,51% | 0,51% | 1,37% | 100% |
+| fico + ltv + dti | 0,51% | 0,48% | 1,37% | 104% |
+| fico + ltv + dti + taxa | 0,51% | 0,55% | 1,37% | 95% |
 
-| vintage | loans | pct_sem_informacao | taxa_24m_B |
+**Conclusão:** mesmo considerando nota, financiamento, dívida e juros ao mesmo tempo, **95% do aumento (+0,86 ponto percentual) continua sem explicação**. Não é o perfil dos clientes. Hipóteses: custos de moradia e juros altos, pausas de pagamento não marcadas, ou o fato de as safras novas terem só 24 meses de história.
+
+![Perfil e risco por ano](../reports/figures/eda_vintage_mix_vs_risk.png)
+
+## 5. Uma informação que funciona como relógio
+O método de avaliação do imóvel está em branco até 2016 e passa a existir a partir de 2020. Se o modelo a usasse, aprenderia 'é um empréstimo recente', e não 'é um empréstimo arriscado'.
+
+| Ano | Empréstimos | Sem a informação | Default em 24 meses |
 |---|---|---|---|
-| 1999 | 45.289 | 100.00% | 0.95% |
-| 2000 | 46.520 | 100.00% | 1.55% |
-| 2001 | 48.430 | 100.00% | 1.14% |
-| 2002 | 48.615 | 100.00% | 0.88% |
-| 2003 | 48.571 | 100.00% | 0.43% |
-| 2004 | 48.429 | 100.00% | 0.79% |
-| 2005 | 48.435 | 100.00% | 1.06% |
-| 2006 | 47.327 | 100.00% | 1.98% |
-| 2007 | 47.662 | 100.00% | 4.98% |
-| 2008 | 49.524 | 100.00% | 3.99% |
-| 2009 | 49.668 | 100.00% | 0.63% |
-| 2010 | 49.603 | 100.00% | 0.69% |
-| 2011 | 49.361 | 100.00% | 0.64% |
-| 2012 | 48.937 | 100.00% | 0.57% |
-| 2013 | 48.383 | 100.00% | 0.47% |
-| 2014 | 48.651 | 100.00% | 0.49% |
-| 2015 | 48.358 | 100.00% | 0.44% |
-| 2016 | 49.459 | 100.00% | 0.47% |
-| 2017 | 49.304 | 99.10% | 0.62% |
-| 2018 | 49.060 | 96.92% | 0.60% |
-| 2019 | 49.719 | 89.08% | 0.45% |
-| 2020 | 49.929 | 0.00% | 0.35% |
-| 2021 | 49.937 | 0.00% | 0.43% |
-| 2022 | 49.954 | 0.00% | 1.30% |
-| 2023 | 49.925 | 0.00% | 1.45% |
+| 1999 | 45.289 | 100,0% | 0,95% |
+| 2000 | 46.520 | 100,0% | 1,55% |
+| 2001 | 48.430 | 100,0% | 1,14% |
+| 2002 | 48.615 | 100,0% | 0,88% |
+| 2003 | 48.571 | 100,0% | 0,43% |
+| 2004 | 48.429 | 100,0% | 0,79% |
+| 2005 | 48.435 | 100,0% | 1,06% |
+| 2006 | 47.327 | 100,0% | 1,98% |
+| 2007 | 47.662 | 100,0% | 4,98% |
+| 2008 | 49.524 | 100,0% | 3,99% |
+| 2009 | 49.668 | 100,0% | 0,63% |
+| 2010 | 49.603 | 100,0% | 0,69% |
+| 2011 | 49.361 | 100,0% | 0,64% |
+| 2012 | 48.937 | 100,0% | 0,57% |
+| 2013 | 48.383 | 100,0% | 0,47% |
+| 2014 | 48.651 | 100,0% | 0,49% |
+| 2015 | 48.358 | 100,0% | 0,44% |
+| 2016 | 49.459 | 100,0% | 0,47% |
+| 2017 | 49.304 | 99,1% | 0,62% |
+| 2018 | 49.060 | 96,9% | 0,60% |
+| 2019 | 49.719 | 89,1% | 0,45% |
+| 2020 | 49.929 | 0,0% | 0,35% |
+| 2021 | 49.937 | 0,0% | 0,43% |
+| 2022 | 49.954 | 0,0% | 1,30% |
+| 2023 | 49.925 | 0,0% | 1,45% |
 
-## 6. Calibracao das exclusoes (toda a populacao com janela de 24 meses, incluindo excluidos)
-`taxa_alguma_vez` (qualquer idade) e a medida robusta: nos loans com 1o pagamento inconsistente a idade esta errada e a taxa de 24 meses nao e confiavel.
+## 6. Empréstimos que entram tarde na base, e primeiro pagamento fora do padrão
+### Tempo até o empréstimo aparecer na base
+Quem só aparece depois de 12 meses mostra default baixo em 24 meses, mas risco normal ao longo da vida: o começo dele não foi visto. Um default grave não acontece antes do 3º ou 4º mês, então **retiramos do treino quem entra depois do 3º mês**.
 
-| check_name | bucket | n_loans | pct_dos_loans | n_defaults_24m | taxa_24m | n_ever_default | taxa_alguma_vez |
-|---|---|---|---|---|---|---|---|
-| first_row_age | c 2-3 | 30.858 | 2.47% | 399 | 1.29% | 1.573 | 5.10% |
-| first_row_age | e >12 | 13.703 | 1.10% | 16 | 0.12% | 532 | 3.88% |
-| first_row_age | b 1 | 105.075 | 8.41% | 983 | 0.94% | 4.339 | 4.13% |
-| first_row_age | d 4-12 | 12.649 | 1.01% | 151 | 1.19% | 908 | 7.18% |
-| first_row_age | a <=0 | 1.087.677 | 87.02% | 11.950 | 1.10% | 45.048 | 4.14% |
-| first_payment_months | c >8 | 5.520 | 0.44% | 71 | 1.29% | 207 | 3.75% |
-| first_payment_months | b 6-8 | 1.455 | 0.12% | 16 | 1.10% | 44 | 3.02% |
-| first_payment_months | a 0-5 | 1.242.987 | 99.44% | 13.412 | 1.08% | 52.149 | 4.20% |
+| Grupo | Empréstimos | % do total | Default em 24 meses | Default em qualquer momento |
+|---|---|---|---|---|
+| entra com 0 meses | 1.087.677 | 87,02% | 1,10% | 4,14% |
+| 1 mês | 105.075 | 8,41% | 0,94% | 4,13% |
+| 2 a 3 meses | 30.858 | 2,47% | 1,29% | 5,10% |
+| 4 a 12 meses | 12.649 | 1,01% | 1,19% | 7,18% |
+| mais de 12 meses | 13.703 | 1,10% | 0,12% | 3,88% |
 
-## 7. Insights
+### Prazo até o primeiro pagamento
+Os de primeiro pagamento fora do padrão têm risco parecido com os demais: excluí-los não distorce o resultado.
+
+| Grupo | Empréstimos | % do total | Default em 24 meses | Default em qualquer momento |
+|---|---|---|---|---|
+| 0 a 5 meses (normal) | 1.242.987 | 99,44% | 1,08% | 4,20% |
+| 6 a 8 meses | 1.455 | 0,12% | 1,10% | 3,02% |
+| mais de 8 meses | 5.520 | 0,44% | 1,29% | 3,75% |
+
+## 7. Como vamos testar o modelo
+Ele aprende com o passado e é testado em anos que nunca viu. Uma crise (2007–2008) fica no treino e outra (pandemia) no teste.
+
+| Período | Anos | Empréstimos | Defaults | Taxa de default |
+|---|---|---|---|---|
+| Treino | 1999–2014 | 773.405 | 10.242 | 1,32% |
+| Validação | 2015–2018 | 196.181 | 1.043 | 0,53% |
+| Teste | 2019–2023 | 249.464 | 1.984 | 0,80% |
+
+## 8. Conclusões da análise
 > Rascunho escrito a partir do relatório de EDA executado nos dados reais (versão anterior à exclusão de entrada tardia).
 > **Revise e ajuste.** Os números vão mudar um pouco na próxima execução (ver insight 8). Formato: Observação → Evidência → Por quê → Implicação.
 

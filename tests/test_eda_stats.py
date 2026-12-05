@@ -3,7 +3,7 @@ import math
 import pandas as pd
 import pytest
 
-from credit_risk.eda_stats import iv_of, standardize_mix
+from credit_risk.eda_stats import ERAS, iv_of, standardize_mix
 
 
 def test_iv_hand_computed_two_buckets():
@@ -83,8 +83,12 @@ def test_iv_table_separates_a_pure_time_proxy_from_a_truly_predictive_variable()
     assert t.loc["proxy", "IV_intra_vintage"] == pytest.approx(
         0.0, abs=1e-9
     )  # ...mas dentro da vintage e zero
-    assert t.loc["proxy", "leitura"] == "confundida com a epoca"
-    assert t.loc["real", "IV_intra_vintage"] > 0.1 and t.loc["real", "leitura"] == "estavel"
+    assert t.loc["proxy", "estabilidade"] == "confundida com a época"
+    assert t.loc["real", "IV_intra_vintage"] > 0.1 and t.loc["real", "nivel"] in (
+        "moderado",
+        "forte",
+        "muito forte",
+    )
     assert (
         t.loc["real", "2012-2017"] != t.loc["real", "2012-2017"]
     )  # era sem dados -> NaN (nao zero)
@@ -138,3 +142,49 @@ def test_iv_corrected_keeps_real_signal():
     assert (
         iv_corrected(pd.DataFrame({"n_loans": [10], "n_defaults": [0]})) == 0.0
     )  # sem defaults: sem informacao
+
+
+def _row(agg, intra, eras):
+    r = {
+        "IV_agregado": agg,
+        "IV_intra_vintage": intra,
+        "razao_intra_agregado": intra / agg if agg > 0 else float("nan"),
+    }
+    r.update(dict(zip(ERAS, eras, strict=True)))
+    return r
+
+
+def test_power_levels_and_stability_labels_match_the_real_report_cases():
+    from credit_risk.eda_stats import power_level, stability_label
+
+    cases = {  # (agregado, intra, IV por era) -> (nivel, estabilidade), valores do relatorio real
+        "fico": (
+            (1.040, 0.951, [1.348, 0.770, 0.937, 0.948, 0.519, 0.929]),
+            ("muito forte", "funciona em todas as épocas"),
+        ),
+        "taxa": (
+            (0.529, 0.311, [0.461, 0.501, 0.647, 0.362, 0.154, 0.043]),
+            ("forte", "confundida com a época"),
+        ),
+        "ltv": (
+            (0.254, 0.363, [0.504, 0.355, 0.898, 0.422, 0.088, 0.065]),
+            ("forte", "funciona na maioria das épocas"),
+        ),
+        "mi": (
+            (0.160, 0.188, [0.414, 0.244, 0.078, 0.065, 0.054, 0.048]),
+            ("moderado", "funciona em poucas épocas"),
+        ),
+        "harp": (
+            (0.007, 0.095, [0.0, 0.0, 0.585, 0.302, 0.015, 0.0]),
+            ("fraco", "poder escondido na média"),
+        ),
+        "unidades": ((0.004, 0.005, [0.002, 0.007, 0.0, 0.0, 0.0, 0.002]), ("sem poder", "—")),
+        "valuation": (
+            (0.037, 0.009, [0.0, 0.0, 0.0, 0.0, 0.038, 0.072]),
+            ("sem poder", "confundida com a época"),
+        ),
+    }
+    for name, ((agg, intra, eras), (nivel, estab)) in cases.items():
+        assert power_level(intra, agg) == nivel, name
+        assert stability_label(_row(agg, intra, eras)) == estab, name
+    assert power_level(float("nan"), 0.25) == "moderado"  # sem IV intra, usa o agregado

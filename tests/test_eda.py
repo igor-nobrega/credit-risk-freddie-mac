@@ -205,8 +205,22 @@ def test_report_runs_end_to_end_with_decomposition(eda):
     _, work, rep = eda
     assert rep.returncode == 0, rep.stdout + rep.stderr
     doc = (work / "docs" / "eda_report.md").read_text(encoding="utf-8")
-    assert "definicao_de_celula" in doc and "risco residual dentro das mesmas celulas" in doc
-    assert "IV_intra_vintage" in doc and "corrigido do ruido amostral" in doc
+    assert (
+        doc.startswith("<!-- layout: eda-report v7 -->")
+        and "## Em 1 minuto" in doc
+        and "dashboard_eda.html" in doc
+    )
+    assert (
+        "Perfil considerado" in doc
+        and "Poder (dentro do ano)" in doc
+        and "## 4. Por que 2022–2023" in doc
+    )
+    page = (work / "docs" / "dashboard_eda.html").read_text(encoding="utf-8")
+    assert 'lang="pt-BR"' in page and 'id="hc-toggle"' in page
+    n_cards = page.count("<template id=")
+    assert n_cards >= 6 and (
+        n_cards == 12 or "Cartões omitidos por falta de dados" in page
+    )  # omitidos sao avisados
     assert doc.endswith("\n") and not doc.endswith("\n\n")
     for f in (
         "eda_default_by_feature.png",
